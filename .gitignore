@@ -7,3 +7,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Fotos de comprobantes guardadas por el servidor (HU26): datos de usuarios, nunca a git.
+/backend/attachments/

@@ -62,3 +62,30 @@ async def test_una_ocurrencia_eliminada_no_se_regenera_aunque_otro_dispositivo_l
     with pytest.raises(OccurrenceDeletedError):
         await w.upsert.execute(w.user, w.input(id=tid, recurring_rule_id=rule))
     assert w.repo.items[tid].deleted_at is not None
+
+
+class _Hook:
+    def __init__(self) -> None:
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def execute(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
+        self.calls.append((user_id, transaction_id))
+
+
+async def test_eliminar_avisa_a_los_ganchos_solo_cuando_realmente_elimina() -> None:
+    from app.modules.transactions.application.delete import DeleteTransaction
+
+    w = World()
+    hook = _Hook()
+    w.delete = DeleteTransaction(w.repo, w.clock, [hook])
+    tid = await w.create()
+    await w.delete.execute(w.user, tid)
+    assert hook.calls == [(w.user, tid)]
+    await w.delete.execute(w.user, tid)  # ya eliminado
+    await w.delete.execute(w.user, uuid.uuid4())  # inexistente
+    other = uuid.uuid4()
+    cat = w.categories.add(other, "expense")
+    data = w.input(category_id=cat)
+    await w.upsert.execute(other, data)
+    await w.delete.execute(w.user, data.id)  # ajeno
+    assert hook.calls == [(w.user, tid)]

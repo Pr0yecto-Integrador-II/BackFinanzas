@@ -1,20 +1,22 @@
 import uuid
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest_asyncio
 
 from app import composition
+from app.config import Settings
 from app.modules.recurring.application.upsert import UpsertRuleInput
 from tests.integration.conftest import Db
 from tests.integration.transactions.conftest import TxApi
 
 
 class RuleApi:
-    def __init__(self, db: Db) -> None:
+    def __init__(self, db: Db, attachments_dir: Path) -> None:
         self.db = db
         self.upsert = composition.upsert_rule(db.s)
         self.delete = composition.delete_rule(db.s, db.clock)
-        self.tx = TxApi(db)
+        self.tx = TxApi(db, Settings(jwt_secret="x" * 32, attachments_dir=attachments_dir))
 
     @staticmethod
     def input(category: uuid.UUID, **over: object) -> UpsertRuleInput:
@@ -33,5 +35,5 @@ class RuleApi:
 
 
 @pytest_asyncio.fixture
-async def rules(db: Db) -> RuleApi:
-    return RuleApi(db)
+async def rules(db: Db, tmp_path: Path) -> RuleApi:
+    return RuleApi(db, tmp_path)

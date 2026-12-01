@@ -17,6 +17,11 @@ DEFAULT_MAX_PER_WINDOW = 30
 WINDOW_SECONDS = 3600
 
 
+def quota_key(user_id: uuid.UUID) -> str:
+    """Clave del contador por usuario; la comparten quienes consumen cuota de Azure Vision."""
+    return f"vision:analyze:{user_id}"
+
+
 class AnalyzeImage:
     """Analiza la imagen de un recibo o compra para el usuario autenticado (HU20).
 
@@ -45,7 +50,7 @@ class AnalyzeImage:
         real_type = detect_image_type(image)
         if content_type not in ALLOWED_CONTENT_TYPES or real_type != content_type:
             raise UnsupportedImageError
-        count = await self._counter.incr(f"vision:analyze:{user_id}", WINDOW_SECONDS)
+        count = await self._counter.incr(quota_key(user_id), WINDOW_SECONDS)
         if count > self._max_per_window:
             raise VisionRateLimitError
         return await self._analyzer.analyze(image, real_type)

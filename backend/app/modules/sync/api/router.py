@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import composition
 from app.container import get_clock
-from app.modules.auth.api.deps import CurrentUserId
+from app.modules.auth.api.deps import CurrentUserId, SettingsDep
 from app.modules.sync.api.schemas import (
     MAX_CHANGES,
     MAX_VERSION,
@@ -27,9 +27,13 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
 
 @router.post("/push")
 async def push(
-    body: PushIn, user_id: CurrentUserId, session: SessionDep, clock: ClockDep
+    body: PushIn,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    clock: ClockDep,
+    settings: SettingsDep,
 ) -> PushOut:
-    result = await composition.push_changes(session, clock).execute(
+    result = await composition.push_changes(session, clock, settings).execute(
         user_id, [Change(c.entity, c.op, c.id, c.data) for c in body.changes]
     )
     return PushOut(
