@@ -25,3 +25,10 @@ class CategoryLookup(Protocol):
 class RecurringRuleLookup(Protocol):
     async def state(self, user_id: uuid.UUID, rule_id: uuid.UUID) -> str | None:
         """`active` o `deleted` si la regla es del usuario; None si no existe o es ajena."""
+
+
+class TransactionDeletedHook(Protocol):
+    """Quien necesita reaccionar cuando un movimiento se elimina (p. ej. sus comprobantes)."""
+
+    async def execute(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
+        """Se llama en la misma transacción de base de datos, sin confirmarla."""

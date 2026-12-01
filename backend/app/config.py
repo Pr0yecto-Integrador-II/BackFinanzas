@@ -1,7 +1,10 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -26,6 +29,12 @@ class Settings(BaseSettings):
     azure_vision_features: str = "read,tags"
     vision_max_image_bytes: int = 4 * 1024 * 1024
     vision_requests_per_hour: int = 30
+    # Comprobantes adjuntos a un movimiento (MVP 3, HU26/HU27). Se guardan en disco, fuera del
+    # repositorio; para respaldarlos hay que copiar esta carpeta junto con la base de datos.
+    attachments_dir: Path = BACKEND_DIR / "attachments"
+    attachment_max_bytes: int = 4 * 1024 * 1024
+    attachment_thumbnail_max_bytes: int = 200 * 1024
+    attachment_max_per_transaction: int = 5
 
 
 @lru_cache

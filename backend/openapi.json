@@ -1,6 +1,54 @@
 {
   "components": {
     "schemas": {
+      "AttachmentOut": {
+        "properties": {
+          "content_type": {
+            "description": "`image/jpeg`, `image/png` o `image/webp`.",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "has_thumbnail": {
+            "title": "Has Thumbnail",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "indexed": {
+            "description": "False si la foto se guardó pero no se pudo leer su texto (no aparecerá en el buscador).",
+            "title": "Indexed",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "transaction_id",
+          "content_type",
+          "size_bytes",
+          "indexed",
+          "has_thumbnail",
+          "created_at"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
       "ChangeIn": {
         "additionalProperties": false,
         "properties": {
@@ -352,6 +400,26 @@
         "title": "ResetPasswordIn",
         "type": "object"
       },
+      "SearchHitOut": {
+        "properties": {
+          "attachment_id": {
+            "format": "uuid",
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attachment_id",
+          "transaction_id"
+        ],
+        "title": "SearchHitOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "access_token": {
@@ -505,6 +573,382 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/attachments/search": {
+      "get": {
+        "description": "Busca en el texto leído de las fotos y en sus etiquetas; entiende palabras en español («restaurante»). Devuelve como máximo 50 coincidencias, de la más reciente a la más antigua, y solo de las fotos del usuario (HU27).",
+        "operationId": "search_attachments_attachments_search_get",
+        "parameters": [
+          {
+            "description": "Palabras a buscar en el texto y las etiquetas de los comprobantes.",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Palabras a buscar en el texto y las etiquetas de los comprobantes.",
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHitOut"
+                  },
+                  "title": "Response Search Attachments Attachments Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Búsqueda sin palabras útiles (INVALID_SEARCH_QUERY) o `q` fuera de límites."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Buscar comprobantes por texto o etiquetas",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
+    "/attachments/{attachment_id}": {
+      "delete": {
+        "description": "Elimina de verdad el archivo y su miniatura del servidor y deja la fila marcada como borrada. Repetirlo sobre una foto ya eliminada no falla (HU26).",
+        "operationId": "delete_attachment_attachments__attachment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eliminar la foto",
+        "tags": [
+          "attachments"
+        ]
+      },
+      "get": {
+        "description": "Solo el dueño. `Cache-Control: private, no-store` (HU26).",
+        "operationId": "download_attachment_attachments__attachment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Los bytes de la foto."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Descargar la foto",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
+    "/attachments/{attachment_id}/thumbnail": {
+      "get": {
+        "description": "Solo el dueño. 404 si la foto aún no tiene miniatura (HU26).",
+        "operationId": "download_thumbnail_attachments__attachment_id__thumbnail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "La miniatura JPEG."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Descargar la miniatura de la foto",
+        "tags": [
+          "attachments"
+        ]
+      },
+      "put": {
+        "description": "El cuerpo es una imagen JPEG pequeña (máx. 200 KB) que genera el navegador. Subirla de nuevo la reemplaza (HU26).",
+        "operationId": "upload_thumbnail_attachments__attachment_id__thumbnail_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "La miniatura supera el tamaño máximo (THUMBNAIL_TOO_LARGE)."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No es JPEG (UNSUPPORTED_ATTACHMENT, EMPTY_ATTACHMENT)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Subir la miniatura de la foto",
+        "tags": [
+          "attachments"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "login_auth_login_post",
@@ -1000,6 +1444,210 @@
         "summary": "Push",
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/transactions/{transaction_id}/attachments": {
+      "get": {
+        "operationId": "list_attachments_transactions__transaction_id__attachments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentOut"
+                  },
+                  "title": "Response List Attachments Transactions  Transaction Id  Attachments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listar las fotos de un movimiento",
+        "tags": [
+          "attachments"
+        ]
+      },
+      "post": {
+        "description": "El cuerpo es la imagen cruda (`Content-Type: image/jpeg`, `image/png` o `image/webp`) y `X-Attachment-Id` es el UUID que genera el cliente: reintentar con el mismo id no duplica la foto (responde 200 en vez de 201). La foto se guarda en el servidor y se intenta leer su texto y etiquetas para el buscador; si eso falla la foto se guarda igual y `indexed` es false (HU26).",
+        "operationId": "upload_attachment_transactions__transaction_id__attachments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID de la foto, del cliente.",
+            "in": "header",
+            "name": "X-Attachment-Id",
+            "required": true,
+            "schema": {
+              "description": "UUID de la foto, del cliente.",
+              "format": "uuid",
+              "title": "X-Attachment-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "La foto ya estaba guardada (reintento con el mismo `X-Attachment-Id`)."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Sesión ausente o vencida."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No existe o no es tuyo (ATTACHMENT_NOT_FOUND, TRANSACTION_NOT_FOUND)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "La foto supera el tamaño máximo (ATTACHMENT_TOO_LARGE)."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No es JPEG, PNG ni WebP (UNSUPPORTED_ATTACHMENT, EMPTY_ATTACHMENT)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Tope de fotos por movimiento (ATTACHMENT_LIMIT_REACHED) o id en uso (ATTACHMENT_ID_IN_USE)."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Adjuntar la foto de un comprobante a un movimiento",
+        "tags": [
+          "attachments"
         ]
       }
     },

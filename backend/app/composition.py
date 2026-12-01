@@ -8,6 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.container import get_redis
+from app.modules.attachments.application.delete import DeleteTransactionAttachments
+from app.modules.attachments.application.ports import AttachmentStorage
+from app.modules.attachments.infrastructure.local_disk_storage import LocalDiskStorage
+from app.modules.attachments.infrastructure.repository import SqlAttachmentRepository
+from app.modules.attachments.infrastructure.transaction_lookup import TransactionsLookup
 from app.modules.auth.infrastructure.rate_limiter import RedisRateLimiter
 from app.modules.budgets.application.delete import DeleteBudget
 from app.modules.budgets.application.upsert import UpsertBudget
@@ -46,6 +51,7 @@ from app.modules.sync.infrastructure.handlers import (
 )
 from app.modules.sync.infrastructure.sql import AdvisoryUserLock, SqlSavepoint
 from app.modules.transactions.application.delete import DeleteTransaction
+from app.modules.transactions.application.get_active import GetActiveTransaction
 from app.modules.transactions.application.upsert import UpsertTransaction
 from app.modules.transactions.infrastructure.category_lookup import CategoriesLookup
 from app.modules.transactions.infrastructure.category_referrer import (
@@ -90,8 +96,22 @@ def upsert_transaction(session: AsyncSession, clock: Clock) -> UpsertTransaction
     )
 
 
-def delete_transaction(session: AsyncSession, clock: Clock) -> DeleteTransaction:
-    return DeleteTransaction(SqlTransactionRepository(session), clock)
+def attachment_storage(settings: Settings) -> AttachmentStorage:
+    return LocalDiskStorage(settings.attachments_dir)
+
+
+def delete_transaction(
+    session: AsyncSession, clock: Clock, settings: Settings
+) -> DeleteTransaction:
+    """Al eliminar un movimiento se eliminan sus comprobantes (fila y archivos, HU26)."""
+    cleanup = DeleteTransactionAttachments(
+        SqlAttachmentRepository(session), attachment_storage(settings), clock
+    )
+    return DeleteTransaction(SqlTransactionRepository(session), clock, [cleanup])
+
+
+def attachment_transaction_lookup(session: AsyncSession) -> TransactionsLookup:
+    return TransactionsLookup(GetActiveTransaction(SqlTransactionRepository(session)))
 
 
 def upsert_rule(session: AsyncSession) -> UpsertRule:
@@ -125,12 +145,12 @@ def _change_sources(session: AsyncSession) -> list[ChangesSource]:
     ]
 
 
-def push_changes(session: AsyncSession, clock: Clock) -> PushChanges:
+def push_changes(session: AsyncSession, clock: Clock, settings: Settings) -> PushChanges:
     handlers = {
         "category": CategoryHandler(upsert_category(session), delete_category(session, clock)),
         "recurring_rule": RuleHandler(upsert_rule(session), delete_rule(session, clock)),
         "transaction": TransactionHandler(
-            upsert_transaction(session, clock), delete_transaction(session, clock)
+            upsert_transaction(session, clock), delete_transaction(session, clock, settings)
         ),
         "budget": BudgetHandler(upsert_budget(session), delete_budget(session, clock)),
     }

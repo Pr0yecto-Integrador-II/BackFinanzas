@@ -30,3 +30,7 @@ class PayloadTooLargeError(DomainError):
 
 class UnsupportedMediaTypeError(DomainError):
     """El tipo de archivo enviado no es admitido. La API responde HTTP 415."""
+
+
+class NotFoundError(DomainError):
+    """El recurso no existe o no es del usuario (se responde igual). La API responde HTTP 404."""

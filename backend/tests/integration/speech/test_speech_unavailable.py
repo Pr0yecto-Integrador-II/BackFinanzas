@@ -34,7 +34,7 @@ async def test_azure_falla_responde_503(api: SpeechApi) -> None:
 
 @pytest.mark.parametrize(
     "provider_factory",
-    [lambda: get_speech_provider(Settings(jwt_secret="x" * 32))],
+    [lambda: get_speech_provider(Settings(_env_file=None, jwt_secret="x" * 32))],
     ids=["sin-credenciales"],
 )
 async def test_sin_credenciales_configuradas_responde_503(api: SpeechApi) -> None:
